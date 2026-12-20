@@ -33,6 +33,15 @@ RUN apt-get update && apt-get install -y \
     xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
+# Ubuntu 26.04 ships uutils coreutils, whose multicall binary refuses to run
+# when it is invoked under a name it does not own ("Security violation:
+# Requested utility ... does not match executable name: ..."). The binfmt/QEMU
+# shebang path hands it the script path as the executable name, which breaks
+# every `#!/usr/bin/env node` script - npm, npx and pi - in the emulated arm64
+# leg of the multi-arch build. Point `env` at GNU env, which Ubuntu still ships
+# alongside at /usr/bin/gnuenv.
+RUN if [ -e /usr/bin/gnuenv ]; then ln -sf /usr/bin/gnuenv /usr/bin/env; fi
+
 # Node + pi: official tarballs only exist for amd64/arm64 (no armv7 build)
 RUN set -eux; \
     case "$TARGETARCH" in \
