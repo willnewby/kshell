@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 LABEL org.opencontainers.image.source=https://github.com/willnewby/kshell
 
 ARG TARGETPLATFORM
@@ -6,12 +6,12 @@ ARG TARGETARCH
 ARG BUILDPLATFORM
 ARG VERSION
 
-ARG NODE_VERSION=24.21.0
-ARG PI_VERSION=0.99.1
-ARG KUBECTL_VERSION=1.37.1
-ARG HELM_VERSION=4.3.0
-ARG GH_VERSION=2.101.0
-ARG UV_VERSION=0.12.21
+ARG NODE_VERSION=26.15.1
+ARG PI_VERSION=1.10.0
+ARG KUBECTL_VERSION=1.38.0
+ARG HELM_VERSION=4.3.3
+ARG GH_VERSION=2.108.0
+ARG UV_VERSION=0.14.0
 
 RUN apt-get update && apt-get install -y \
     curl \
@@ -32,6 +32,15 @@ RUN apt-get update && apt-get install -y \
     bash-completion \
     xz-utils \
     && rm -rf /var/lib/apt/lists/*
+
+# Ubuntu 26.04 ships uutils coreutils, whose multicall binary refuses to run
+# when it is invoked under a name it does not own ("Security violation:
+# Requested utility ... does not match executable name: ..."). The binfmt/QEMU
+# shebang path hands it the script path as the executable name, which breaks
+# every `#!/usr/bin/env node` script - npm, npx and pi - in the emulated arm64
+# leg of the multi-arch build. Point `env` at GNU env, which Ubuntu still ships
+# alongside at /usr/bin/gnuenv.
+RUN if [ -e /usr/bin/gnuenv ]; then ln -sf /usr/bin/gnuenv /usr/bin/env; fi
 
 # Node + pi: official tarballs only exist for amd64/arm64 (no armv7 build)
 RUN set -eux; \
@@ -69,8 +78,11 @@ RUN set -eux; \
     apt-get update && apt-get install -y /tmp/gh.deb; \
     rm -f /tmp/gh.deb && rm -rf /var/lib/apt/lists/*
 
-# dev user (uid/gid 1000), passwordless sudo. Ubuntu 24.04 already ships an
+# dev user (uid/gid 1000), passwordless sudo. Ubuntu 26.04 already ships an
 # `ubuntu` user at uid/gid 1000, so rename it in place to preserve the id.
+# The chown is deliberately not recursive: on 32-bit armhf the traversal hits
+# EOVERFLOW against inode numbers that do not fit a 32-bit dirent, and after
+# the in-place rename everything under /home/dev already belongs to uid 1000.
 RUN set -eux; \
     groupmod -n dev ubuntu; \
     usermod -l dev -d /home/dev -m ubuntu; \
@@ -78,7 +90,7 @@ RUN set -eux; \
     echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev; \
     chmod 440 /etc/sudoers.d/dev; \
     mkdir -p /home/dev/workspace; \
-    chown -R dev:dev /home/dev
+    chown dev:dev /home/dev /home/dev/workspace
 
 # uv: the published container image has no linux/arm/v7 variant, so install the
 # per-arch release tarball (the image stage would fail the armv7 leg).
