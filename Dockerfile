@@ -71,6 +71,9 @@ RUN set -eux; \
 
 # dev user (uid/gid 1000), passwordless sudo. Ubuntu 26.04 already ships an
 # `ubuntu` user at uid/gid 1000, so rename it in place to preserve the id.
+# The chown is deliberately not recursive: on 32-bit armhf the traversal hits
+# EOVERFLOW against inode numbers that do not fit a 32-bit dirent, and after
+# the in-place rename everything under /home/dev already belongs to uid 1000.
 RUN set -eux; \
     groupmod -n dev ubuntu; \
     usermod -l dev -d /home/dev -m ubuntu; \
@@ -78,7 +81,7 @@ RUN set -eux; \
     echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev; \
     chmod 440 /etc/sudoers.d/dev; \
     mkdir -p /home/dev/workspace; \
-    chown -R dev:dev /home/dev
+    chown dev:dev /home/dev /home/dev/workspace
 
 # uv: the published container image has no linux/arm/v7 variant, so install the
 # per-arch release tarball (the image stage would fail the armv7 leg).
