@@ -1,4 +1,4 @@
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 LABEL org.opencontainers.image.source=https://github.com/willnewby/kshell
 
 ARG TARGETPLATFORM
@@ -6,12 +6,12 @@ ARG TARGETARCH
 ARG BUILDPLATFORM
 ARG VERSION
 
-ARG NODE_VERSION=24.21.0
-ARG PI_VERSION=0.99.1
-ARG KUBECTL_VERSION=1.37.1
-ARG HELM_VERSION=4.3.0
-ARG GH_VERSION=2.101.0
-ARG UV_VERSION=0.12.21
+ARG NODE_VERSION=26.15.1
+ARG PI_VERSION=1.10.0
+ARG KUBECTL_VERSION=1.38.0
+ARG HELM_VERSION=4.3.3
+ARG GH_VERSION=2.108.0
+ARG UV_VERSION=0.14.0
 
 RUN apt-get update && apt-get install -y \
     curl \
@@ -69,7 +69,7 @@ RUN set -eux; \
     apt-get update && apt-get install -y /tmp/gh.deb; \
     rm -f /tmp/gh.deb && rm -rf /var/lib/apt/lists/*
 
-# dev user (uid/gid 1000), passwordless sudo. Ubuntu 24.04 already ships an
+# dev user (uid/gid 1000), passwordless sudo. Ubuntu 26.04 already ships an
 # `ubuntu` user at uid/gid 1000, so rename it in place to preserve the id.
 RUN set -eux; \
     groupmod -n dev ubuntu; \
