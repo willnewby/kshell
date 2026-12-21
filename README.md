@@ -14,7 +14,26 @@ alias kshell="kubectl run -it --attach --rm  atlas --restart=Never --image=ghcr.
 ```
 
 ## Building
-Built and released using GitHub Actions, only commits on `main` branch. 
+Built and released using GitHub Actions, only commits on `main` branch.
+
+The same workflow also publishes to the self-hosted registry at
+`forge.hearth.systems/atlas/kshell` — `latest` plus the same `{DATE}-{GITSHA}`
+tag. Forgejo refuses unauthenticated container pulls, so pulling needs a token
+carrying the `read:package` scope:
+
+```bash
+docker login forge.hearth.systems -u atlas    # password: a read:package token
+docker pull forge.hearth.systems/atlas/kshell:latest
+```
+
+For a cluster, put the same credentials in an `imagePullSecret`:
+
+```bash
+kubectl create secret docker-registry forge \
+  --docker-server=forge.hearth.systems \
+  --docker-username=atlas \
+  --docker-password=<read:package token>
+```
 
 ## Dev tooling
 The image also doubles as a self-contained Kubernetes development environment.
