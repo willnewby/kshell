@@ -25,6 +25,14 @@ This builds multi-architecture images (linux/amd64, linux/arm/v7, linux/arm64/v8
 
 The DATE format is `%Y%m%d%H%M` derived from the git commit timestamp.
 
+CI (`.github/workflows/docker-build.yml`) builds those three platforms on pull
+requests, and on pushes to `main` publishes the same manifest to both
+`ghcr.io/willnewby/kshell` and the self-hosted Forgejo registry at
+`forge.hearth.systems/atlas/kshell`, using the `FORGE_USERNAME`/`FORGE_TOKEN`
+repo secrets (a Forgejo token scoped `write:package`, `write:repository`).
+`workflow_dispatch` on `main` re-publishes on demand. The Taskfile path above
+still pushes to ghcr only.
+
 **Requirements:**
 - Docker with buildx support
 - Authenticated to GitHub Container Registry (ghcr.io)
