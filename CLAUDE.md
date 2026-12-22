@@ -67,3 +67,5 @@ user remains `root` for backward compatibility with the ephemeral `kshell` usage
 - `Dockerfile`: Multi-architecture Ubuntu image definition
 - `Taskfile.yaml`: Build and publish automation
 - `sleep-123`: Bash script that keeps the container running with periodic logging
+- `.github/workflows/docker-build.yml`: Builds the three platforms on pull requests; on pushes to `main` publishes to ghcr.io and to the Forgejo registry
+- `.forgejo/workflows/publish.yml`: Builds `linux/amd64` on the forge's own runner and publishes `forge-latest` / `forge-{DATE}-{GITSHA}` there, authenticating with a short-lived OIDC JWT from the instance's `kshell-package-write` Authorized Integration (a token secret is not involved); its presence is also what stops Forgejo from reading `.github/workflows`

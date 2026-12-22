@@ -1,0 +1,70 @@
+# Forgejo-native publishing for this repository's copy on forge.hearth.systems.
+#
+# Forgejo reads the first workflow directory that exists in the commit:
+# .forgejo/workflows before .gitea/workflows before .github/workflows. Because
+# this file exists, the GitHub workflow in .github/workflows is not read here,
+# which is what we want: that one pushes to ghcr with GitHub-only contexts and
+# secrets and would fail on this instance.
+#
+# The runner behind this instance is host mode on an x86_64 host, so linux/amd64
+# is a native build with no emulation involved. Tags are forge-specific so this
+# single-platform build can never replace the multi-arch :latest that the GitHub
+# workflow publishes to the same registry.
+#
+# Registry credentials come from the "kshell-package-write" Authorized
+# Integration rather than a stored token: the workflow asks Forgejo for a
+# short-lived OIDC JWT (enable-openid-connect below) and gives it to the registry
+# as a bearer token. That integration's claim rules pin it to refs/heads/main of
+# this repository, so a run on any other ref can still build but cannot
+# authenticate - which is why the dispatch trigger belongs on main.
+name: Publish to the local registry
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+enable-openid-connect: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build linux/amd64 and push
+        env:
+          # Audience of the "kshell-package-write" Authorized Integration. Not a
+          # secret: it names the integration Forgejo is asked to honour.
+          AUD: u:2:af679f66-7139-40c8-95a4-9395b485a40e
+          REGISTRY: forge.hearth.systems
+          IMAGE: atlas/kshell
+        run: |
+          set -euo pipefail
+
+          # Short-lived OIDC JWT for the "kshell-package-write" Authorized
+          # Integration. Forgejo mints it for runs on refs/heads/main of this
+          # repository only, per that integration's claim rules.
+          jwt=$(curl --fail -sS \
+            -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}" | jq -r .value)
+          echo "::add-mask::${jwt}"
+
+          cfg=$(mktemp -d)
+          trap 'rm -rf "$cfg"' EXIT
+
+          # The JWT goes in as the login password, because the registry mints a
+          # write:package registry token for it. It cannot be passed as an
+          # identity token: docker push and buildx --push both push from inside
+          # the daemon, which cannot be handed one.
+          printf '%s' "$jwt" \
+            | DOCKER_CONFIG="$cfg" docker login "$REGISTRY" --username atlas --password-stdin
+
+          DATE=$(date -u -d "@$(git show -s --format=%ct)" +%Y%m%d%H%M)
+          GITSHA=$(git rev-parse --short HEAD)
+          image="${REGISTRY}/${IMAGE}"
+          docker build --tag "${image}:forge-latest" --tag "${image}:forge-${DATE}-${GITSHA}" .
+          DOCKER_CONFIG="$cfg" docker push "${image}:forge-${DATE}-${GITSHA}"
+          DOCKER_CONFIG="$cfg" docker push "${image}:forge-latest"
