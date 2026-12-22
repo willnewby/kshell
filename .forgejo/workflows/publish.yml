@@ -44,6 +44,9 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Short-lived OIDC JWT for the "kshell-package-write" Authorized
+          # Integration. Forgejo mints it for runs on refs/heads/main of this
+          # repository only, per that integration's claim rules.
           jwt=$(curl --fail -sS \
             -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}" | jq -r .value)
@@ -52,16 +55,12 @@ jobs:
           cfg=$(mktemp -d)
           trap 'rm -rf "$cfg"' EXIT
 
-          # The registry accepts this JWT directly (GET /v2/ and the token
-          # endpoint both answer 200 with it), and docker push/pull run inside
-          # the daemon, which cannot see an identity token of its own - so the
-          # JWT is handed to the daemon as the login password instead.
-          echo "--- docker login with the JWT as password ---"
-          printf '%s' "$jwt" | DOCKER_CONFIG="$cfg" docker login "$REGISTRY" --username atlas --password-stdin
-
-          echo "--- what the daemon can see with those credentials ---"
-          DOCKER_CONFIG="$cfg" docker manifest inspect "${REGISTRY}/${IMAGE}:forge-latest" > /dev/null \
-            && echo "manifest inspect: ok" || echo "manifest inspect: failed"
+          # The JWT goes in as the login password, because the registry mints a
+          # write:package registry token for it. It cannot be passed as an
+          # identity token: docker push and buildx --push both push from inside
+          # the daemon, which cannot be handed one.
+          printf '%s' "$jwt" \
+            | DOCKER_CONFIG="$cfg" docker login "$REGISTRY" --username atlas --password-stdin
 
           DATE=$(date -u -d "@$(git show -s --format=%ct)" +%Y%m%d%H%M)
           GITSHA=$(git rev-parse --short HEAD)

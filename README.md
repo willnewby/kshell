@@ -39,7 +39,9 @@ The repository's copy on `forge.hearth.systems` builds itself: on pushes to
 (host mode on x86_64), builds `linux/amd64` natively and pushes `forge-latest`
 plus `forge-{DATE}-{GITSHA}` to the instance's registry. Those tags are
 forge-specific, so they never replace the multi-arch `latest` published by the
-GitHub workflow. Forgejo reads the first of `.forgejo/workflows`,
-`.gitea/workflows` or `.github/workflows` that exists in the commit, so the
-GitHub workflow is not run on the forge at all.
+GitHub workflow. It authenticates with a short-lived OIDC token from the
+instance's `kshell-package-write` Authorized Integration, so no registry
+credential is stored in the repository. Forgejo reads the first of
+`.forgejo/workflows`, `.gitea/workflows` or `.github/workflows` that exists in
+the commit, so the GitHub workflow is not run on the forge at all.
 
