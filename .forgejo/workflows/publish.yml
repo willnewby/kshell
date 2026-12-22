@@ -49,6 +49,13 @@ jobs:
             "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}" | jq -r .value)
           echo "::add-mask::${jwt}"
 
+          # What the registry makes of this JWT, before any client touches it.
+          echo "jwt len: $(printf %s "$jwt" | wc -c)"
+          echo "GET /v2/            -> $(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${jwt}" "https://${REGISTRY}/v2/")"
+          echo "GET tags/list       -> $(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${jwt}" "https://${REGISTRY}/v2/${IMAGE}/tags/list")"
+          echo "GET token?push      -> $(curl -sS -o /tmp/tok.json -w '%{http_code}' -H "Authorization: Bearer ${jwt}" "https://${REGISTRY}/v2/token?service=container_registry&scope=repository:${IMAGE}:push")"
+          echo "token body: $(head -c 160 /tmp/tok.json 2>/dev/null)"
+
           cfg=$(mktemp -d)
           trap 'rm -rf "$cfg"' EXIT
           printf '{"auths":{"%s":{"identitytoken":"%s"}}}' "$REGISTRY" "$jwt" > "$cfg/config.json"
@@ -57,8 +64,10 @@ jobs:
 
           DATE=$(date -u -d "@$(git show -s --format=%ct)" +%Y%m%d%H%M)
           GITSHA=$(git rev-parse --short HEAD)
-          DOCKER_CONFIG="$cfg" docker buildx build \
-            --platform linux/amd64 \
-            --tag "${REGISTRY}/${IMAGE}:forge-latest" \
-            --tag "${REGISTRY}/${IMAGE}:forge-${DATE}-${GITSHA}" \
-            --push .
+          image="${REGISTRY}/${IMAGE}"
+
+          # Build without pushing: buildx's --push hands the push to the daemon,
+          # which has no identity token, so the CLI does the push itself here.
+          docker build --tag "${image}:forge-latest" --tag "${image}:forge-${DATE}-${GITSHA}" .
+          DOCKER_CONFIG="$cfg" docker push "${image}:forge-${DATE}-${GITSHA}"
+          DOCKER_CONFIG="$cfg" docker push "${image}:forge-latest"
