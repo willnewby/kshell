@@ -1,0 +1,45 @@
+# Forgejo-native publishing for this repository's copy on forge.hearth.systems.
+#
+# Forgejo reads the first workflow directory that exists in the commit:
+# .forgejo/workflows before .gitea/workflows before .github/workflows. Because
+# this file exists, the GitHub workflow in .github/workflows is not read here,
+# which is what we want: that one pushes to ghcr with GitHub-only contexts and
+# secrets and would fail on this instance.
+#
+# The runner behind this instance is host mode on an x86_64 host, so linux/amd64
+# is a native build with no emulation involved. Tags are forge-specific so this
+# single-platform build can never replace the multi-arch :latest that the GitHub
+# workflow publishes to the same registry.
+name: Publish to the local registry
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to the local registry
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.REGISTRY_TOKEN }}" \
+            | docker login forge.hearth.systems --username atlas --password-stdin
+
+      - name: Build linux/amd64 and push
+        run: |
+          set -euo pipefail
+          REGISTRY=forge.hearth.systems
+          IMAGE=atlas/kshell
+          DATE=$(date -u -d "@$(git show -s --format=%ct)" +%Y%m%d%H%M)
+          GITSHA=$(git rev-parse --short HEAD)
+          docker buildx build \
+            --platform linux/amd64 \
+            --tag "${REGISTRY}/${IMAGE}:forge-latest" \
+            --tag "${REGISTRY}/${IMAGE}:forge-${DATE}-${GITSHA}" \
+            --push .
