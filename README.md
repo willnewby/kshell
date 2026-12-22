@@ -32,3 +32,14 @@ Because Node.js publishes no armv7 binary for v24, the Node + pi layer is
 skipped on `linux/arm/v7` builds (kubectl/helm/gh are still installed); amd64
 and arm64 get the full toolset.
 
+## Self-hosted builds
+
+The repository's copy on `forge.hearth.systems` builds itself: on pushes to
+`main`, `.forgejo/workflows/publish.yml` runs on that instance's own runner
+(host mode on x86_64), builds `linux/amd64` natively and pushes `forge-latest`
+plus `forge-{DATE}-{GITSHA}` to the instance's registry. Those tags are
+forge-specific, so they never replace the multi-arch `latest` published by the
+GitHub workflow. Forgejo reads the first of `.forgejo/workflows`,
+`.gitea/workflows` or `.github/workflows` that exists in the commit, so the
+GitHub workflow is not run on the forge at all.
+
